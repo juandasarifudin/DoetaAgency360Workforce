@@ -23,6 +23,7 @@ class User extends Authenticatable
         'role',
         'is_active',
         'last_login_at',
+        'can_manage_registration_token',
     ];
 
     protected $hidden = [
@@ -37,6 +38,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'can_manage_registration_token' => 'boolean',
             'role' => UserRole::class,
         ];
     }
@@ -63,5 +65,10 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->hasRole(UserRole::SUPER_ADMIN, UserRole::ADMIN);
+    }
+
+    public function canManageRegistrationToken(): bool
+    {
+        return $this->hasRole(UserRole::SUPER_ADMIN) || (bool) $this->can_manage_registration_token;
     }
 }

@@ -262,6 +262,7 @@ class PayrollService
             ]);
 
             $total = 0;
+            $submittedPayrolls = collect();
             foreach ($attendances as $attendance) {
                 $payroll = $this->generateForAttendance($attendance, $actorUserId, true);
                 $payroll->update([
@@ -273,9 +274,28 @@ class PayrollService
                     'submitted_to_finance_by' => $actorUserId,
                 ]);
                 $total += (int) $payroll->client_total_amount;
+                $submittedPayrolls->push($payroll->load('employee'));
             }
 
-            $batch->update(['total_amount' => $total]);
+            // Snapshot worker THP breakdown: transfer fee is charged once per worker
+            // for this payment transaction (batch), never per workday.
+            $feeService = app(TransferFeeService::class);
+            $breakdown = $feeService->buildBatchBreakdown($submittedPayrolls);
+
+            $batch->update([
+                'total_amount' => $total,
+                'transfer_fee_total' => array_sum(array_column($breakdown, 'fee')),
+                'worker_payment_breakdown' => $breakdown,
+                'worker_payment_calculated_at' => now(),
+                'worker_payment_calculated_by' => $actorUserId,
+            ]);
+
+            AuditLogger::log('payroll.batch_submitted', $actorUserId, 'payroll_batch', $batch->id, [
+                'batch_code' => $batch->batch_code,
+                'total_amount' => $total,
+                'transfer_fee_total' => $batch->transfer_fee_total,
+                'workers' => count($breakdown),
+            ]);
 
             return $batch->fresh();
         });

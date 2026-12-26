@@ -8,6 +8,10 @@
                     <p class="text-sm text-slate-500 mt-2">Masuk untuk mengelola operasional pekerja part-time.</p>
                 </div>
 
+                @if (session('success'))
+                    <div class="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ session('success') }}</div>
+                @endif
+
                 @if ($errors->any())
                     <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                         {{ $errors->first() }}
@@ -38,7 +42,7 @@
                     </button>
                 </form>
             </div>
-            <p class="mt-4 text-center text-xs text-slate-500">Aplikasi internal Juanda Doeta Agency.</p>
+            <p class="mt-4 text-center text-xs text-slate-500">Aplikasi internal Juanda Doeta Agency.<br><a href="{{ route('register.token') }}" class="text-amber-700 hover:underline">Daftar sebagai Pekerja Baru</a></p>
         </div>
     </div>
 </x-app-layout>

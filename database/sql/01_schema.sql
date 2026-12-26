@@ -15,6 +15,20 @@ SET FOREIGN_KEY_CHECKS=0;
 /*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+DROP TABLE IF EXISTS `app_settings`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `app_settings` (
+  `key` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `value` text COLLATE utf8mb4_unicode_ci,
+  `updated_by` bigint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`key`),
+  KEY `app_settings_updated_by_foreign` (`updated_by`),
+  CONSTRAINT `app_settings_updated_by_foreign` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `attendance_revisions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -110,6 +124,25 @@ CREATE TABLE `attendances` (
   CONSTRAINT `attendances_shift_slot_id_foreign` FOREIGN KEY (`shift_slot_id`) REFERENCES `shift_slots` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `audit_logs`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `audit_logs` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `action` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `subject_type` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `subject_id` bigint unsigned DEFAULT NULL,
+  `details` text COLLATE utf8mb4_unicode_ci,
+  `ip_address` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `audit_logs_user_id_foreign` (`user_id`),
+  KEY `audit_logs_action_index` (`action`),
+  KEY `audit_logs_created_at_index` (`created_at`),
+  CONSTRAINT `audit_logs_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `cache`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -166,6 +199,21 @@ CREATE TABLE `employees` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `email` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `whatsapp` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `address_ktp` text COLLATE utf8mb4_unicode_ci,
+  `ktp_path` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ktp_deleted_at` datetime DEFAULT NULL,
+  `ktp_verified_by` bigint unsigned DEFAULT NULL,
+  `ktp_verified_at` datetime DEFAULT NULL,
+  `emergency_contact_name` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `emergency_contact_phone` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `education` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `first_work_date` date DEFAULT NULL,
+  `registration_status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'approved',
+  `registration_decision_by` bigint unsigned DEFAULT NULL,
+  `registration_decision_at` datetime DEFAULT NULL,
+  `registration_rejection_reason` text COLLATE utf8mb4_unicode_ci,
   PRIMARY KEY (`id`),
   UNIQUE KEY `employees_employee_code_unique` (`employee_code`),
   UNIQUE KEY `employees_user_id_unique` (`user_id`),
@@ -173,7 +221,13 @@ CREATE TABLE `employees` (
   KEY `employees_updated_by_foreign` (`updated_by`),
   KEY `employees_phone_index` (`phone`),
   KEY `employees_status_index` (`status`),
+  KEY `employees_ktp_verified_by_foreign` (`ktp_verified_by`),
+  KEY `employees_registration_decision_by_foreign` (`registration_decision_by`),
+  KEY `employees_email_index` (`email`),
+  KEY `employees_registration_status_index` (`registration_status`),
   CONSTRAINT `employees_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `employees_ktp_verified_by_foreign` FOREIGN KEY (`ktp_verified_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `employees_registration_decision_by_foreign` FOREIGN KEY (`registration_decision_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `employees_updated_by_foreign` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `employees_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -306,7 +360,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch` int NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `password_reset_tokens`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -339,6 +393,10 @@ CREATE TABLE `payroll_batches` (
   `notes` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `transfer_fee_total` int unsigned NOT NULL DEFAULT '0',
+  `worker_payment_breakdown` text COLLATE utf8mb4_unicode_ci,
+  `worker_payment_calculated_at` datetime DEFAULT NULL,
+  `worker_payment_calculated_by` bigint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `payroll_batches_batch_code_unique` (`batch_code`),
   KEY `payroll_batches_submitted_by_foreign` (`submitted_by`),
@@ -348,9 +406,11 @@ CREATE TABLE `payroll_batches` (
   KEY `payroll_batches_period_end_index` (`period_end`),
   KEY `payroll_batches_status_index` (`status`),
   KEY `payroll_batches_rejected_by_foreign` (`rejected_by`),
+  KEY `payroll_batches_worker_payment_calculated_by_foreign` (`worker_payment_calculated_by`),
   CONSTRAINT `payroll_batches_finance_marked_by_foreign` FOREIGN KEY (`finance_marked_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `payroll_batches_rejected_by_foreign` FOREIGN KEY (`rejected_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `payroll_batches_submitted_by_foreign` FOREIGN KEY (`submitted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  CONSTRAINT `payroll_batches_submitted_by_foreign` FOREIGN KEY (`submitted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `payroll_batches_worker_payment_calculated_by_foreign` FOREIGN KEY (`worker_payment_calculated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `payrolls`;
@@ -394,6 +454,7 @@ CREATE TABLE `payrolls` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `transfer_fee_amount` int unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `payrolls_attendance_id_unique` (`attendance_id`),
   UNIQUE KEY `payrolls_shift_assignment_id_unique` (`shift_assignment_id`),
@@ -419,6 +480,23 @@ CREATE TABLE `payrolls` (
   CONSTRAINT `payrolls_shift_slot_id_foreign` FOREIGN KEY (`shift_slot_id`) REFERENCES `shift_slots` (`id`) ON DELETE CASCADE,
   CONSTRAINT `payrolls_submitted_to_finance_by_foreign` FOREIGN KEY (`submitted_to_finance_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `registration_tokens`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `registration_tokens` (
+  `id` smallint unsigned NOT NULL,
+  `token_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `token_encrypted` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `rotated_at` datetime DEFAULT NULL,
+  `rotated_by` bigint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `registration_tokens_rotated_by_foreign` (`rotated_by`),
+  CONSTRAINT `registration_tokens_rotated_by_foreign` FOREIGN KEY (`rotated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `roster_revisions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -590,6 +668,7 @@ CREATE TABLE `users` (
   `remember_token` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `can_manage_registration_token` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`),
   KEY `users_role_index` (`role`),

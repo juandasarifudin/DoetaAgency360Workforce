@@ -51,6 +51,13 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 Alur resmi: **HRD → Review Absensi → Submit to Payroll** → **Finance → Batch Payroll → Download Excel / Reject / Tandai Paid**.
 Menu HRD default menampilkan tanggal hari ini; untuk dummy 10–20 Des 2026 atur filter tanggal manual.
 
+### Registrasi Pekerja & Biaya Transfer
+- **Path A (Self-Registration):** `/register` — wajib token akses 6 digit harian (rotasi otomatis 00:00 WIB, 1 baris aktif tanpa riwayat, throttle + maksimal 5 gagal → block 15 menit). Status mulai `Pending` sampai diverifikasi Admin.
+- **Path B (Admin):** menu **Verifikasi Registrasi → Tambah Pekerja Manual** — status langsung `Approved`.
+- **KTP:** disimpan privat di `storage/app/private/ktp` (disk `ktp_private`, tanpa URL publik), hanya bisa dilihat Admin yang berwenang, dan **dihapus permanen** setelah `Approve` atau `Reject` final. DB hanya menyimpan fakta verifikasi, Admin, dan waktu. Opsional: `php artisan registration:cleanup-ktp`.
+- **Token:** dapat dilihat/dirotasi hanya oleh Super Admin atau Admin dengan izin `can_manage_registration_token` (diatur di menu **Pengaturan**).
+- **Biaya Administrasi Transfer:** default BCA Rp0, non-BCA Rp2.500 per transaksi gajian (dipotong sekali dari THP per batch, bukan per hari kerja). Dapat diubah Super Admin di menu **Pengaturan**; rincian THP Bruto / Biaya / THP Bersih tampil di **Pendapatan Saya** dan detail **Batch Payroll (Finance)**.
+
 ---
 
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Services\EmployeeRegistrationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -41,7 +42,7 @@ class EmployeeController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
-        $data['employee_code'] = $data['employee_code'] ?: $this->generateCode();
+        $data['employee_code'] = $data['employee_code'] ?: app(EmployeeRegistrationService::class)->generateEmployeeCode();
         $data['created_by'] = $request->user()->id;
         $data['updated_by'] = $request->user()->id;
 
@@ -91,18 +92,5 @@ class EmployeeController extends Controller
             'status' => ['required', Rule::in(['active', 'inactive', 'blacklisted'])],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
-    }
-
-    private function generateCode(): string
-    {
-        $nextId = ((int) Employee::withTrashed()->max('id')) + 1;
-
-        do {
-            $code = 'JDA-' . str_pad((string) $nextId, 4, '0', STR_PAD_LEFT);
-            $exists = Employee::withTrashed()->where('employee_code', $code)->exists();
-            $nextId++;
-        } while ($exists);
-
-        return $code;
     }
 }

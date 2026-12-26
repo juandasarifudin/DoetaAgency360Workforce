@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\PayrollBatch;
+use App\Services\AuditLogger;
+use App\Services\TransferFeeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,11 +38,14 @@ class FinanceBatchController extends Controller
         return view('finance.batches.index', compact('batches', 'dateFrom', 'dateTo', 'status', 'summary'));
     }
 
-    public function show(PayrollBatch $batch): View
+    public function show(PayrollBatch $batch, TransferFeeService $fees): View
     {
         $batch->load(['submitter', 'financeMarker', 'payrolls.employee', 'payrolls.division', 'payrolls.location']);
         $payrolls = $batch->payrolls()->with(['employee', 'division', 'location'])->orderBy('work_date')->orderBy('employee_id')->get();
-        return view('finance.batches.show', compact('batch', 'payrolls'));
+        $payment = $fees->batchPaymentSummary($batch);
+        $feeConfig = $fees->config();
+
+        return view('finance.batches.show', compact('batch', 'payrolls', 'payment', 'feeConfig'));
     }
 
     public function export(PayrollBatch $batch, \App\Services\PayrollExcelExportService $excel): Response
@@ -77,6 +82,11 @@ class FinanceBatchController extends Controller
                 'status' => 'paid',
                 'finance_marked_by' => $request->user()->id,
                 'finance_marked_at' => now(),
+            ]);
+
+            AuditLogger::log('finance.batch_marked_paid', $request->user()->id, 'payroll_batch', $locked->id, [
+                'batch_code' => $locked->batch_code,
+                'transfer_fee_total' => $locked->transfer_fee_total,
             ]);
         });
 
@@ -117,6 +127,11 @@ class FinanceBatchController extends Controller
                 'rejected_by' => $request->user()->id,
                 'rejected_at' => now(),
                 'rejection_reason' => $data['reason'],
+            ]);
+
+            AuditLogger::log('finance.batch_rejected', $request->user()->id, 'payroll_batch', $locked->id, [
+                'batch_code' => $locked->batch_code,
+                'reason' => $data['reason'],
             ]);
         });
 

@@ -14,7 +14,7 @@ class Payroll extends Model
         'work_date', 'check_in_at', 'check_out_at', 'actual_work_minutes', 'is_night_shift',
         'client_base_amount', 'client_ot_hours', 'client_ot_rate', 'client_ot_amount', 'client_admin_fee', 'client_total_amount',
         'worker_base_amount', 'worker_ot_hours', 'worker_ot_rate', 'worker_ot_amount', 'worker_total_amount', 'loyalty_unpaid_hours',
-        'gross_margin_amount', 'rate_snapshot', 'status',
+        'gross_margin_amount', 'rate_snapshot', 'status', 'transfer_fee_amount',
         'generated_by', 'reviewed_by', 'reviewed_at', 'submitted_to_finance_at', 'submitted_to_finance_by', 'generated_at',
     ];
 
@@ -42,6 +42,7 @@ class Payroll extends Model
             'worker_total_amount' => 'integer',
             'loyalty_unpaid_hours' => 'integer',
             'gross_margin_amount' => 'integer',
+            'transfer_fee_amount' => 'integer',
         ];
     }
 

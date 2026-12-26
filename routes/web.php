@@ -9,6 +9,8 @@ use App\Http\Controllers\FinanceBatchController;
 use App\Http\Controllers\ManpowerRequestController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PicAttendanceController;
+use App\Http\Controllers\RegistrationController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\RosterActionController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\WorkerAttendanceController;
@@ -21,12 +23,43 @@ Route::get('/', fn () => redirect()->route('login'));
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt')->middleware('throttle:10,1');
+
+    // Path A: token-gated self-registration (token never exposed in public page/source/API)
+    Route::get('/register', [RegistrationController::class, 'showToken'])->name('register.token');
+    Route::post('/register/verify-token', [RegistrationController::class, 'verifyToken'])->name('register.verify-token')->middleware('throttle:10,1');
+    Route::middleware('registration.token')->group(function () {
+        Route::get('/register/form', [RegistrationController::class, 'showForm'])->name('register.form');
+        Route::post('/register', [RegistrationController::class, 'store'])->name('register.store')->middleware('throttle:5,1');
+    });
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Admin registration, KTP verification, and authorized token management
+    Route::middleware('role:super_admin,admin')->group(function () {
+        Route::get('registration/verifications', [RegistrationController::class, 'verificationIndex'])->name('registration.verifications.index');
+        Route::get('registration/verifications/{employee}/ktp', [RegistrationController::class, 'showKtp'])->name('registration.verifications.ktp');
+        Route::post('registration/verifications/{employee}/approve', [RegistrationController::class, 'approve'])->name('registration.verifications.approve');
+        Route::post('registration/verifications/{employee}/reject', [RegistrationController::class, 'reject'])->name('registration.verifications.reject');
+
+        // Path B: Admin manual registration (immediately Approved)
+        Route::get('registration/manual', [RegistrationController::class, 'manualCreate'])->name('registration.manual.create');
+        Route::post('registration/manual', [RegistrationController::class, 'manualStore'])->name('registration.manual.store');
+
+        // Token view/rotate gated again in controller by can_manage_registration_token
+        Route::get('registration/token', [RegistrationController::class, 'showTokenManagement'])->name('registration.token.index');
+        Route::post('registration/token/rotate', [RegistrationController::class, 'rotateToken'])->name('registration.token.rotate');
+    });
+
+    // Super Admin only: system configuration (transfer fee, token permission)
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::post('settings/transfer-fee', [SettingsController::class, 'updateTransferFee'])->name('settings.transfer-fee.update');
+        Route::post('settings/token-permission/{user}', [SettingsController::class, 'updateTokenPermission'])->name('settings.token-permission.update');
+    });
 
     Route::middleware('role:super_admin,admin,recruitment')->group(function () {
         Route::resource('employees', EmployeeController::class)->except(['show']);

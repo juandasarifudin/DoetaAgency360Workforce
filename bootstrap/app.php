@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureRegistrationToken;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\PreventBackHistory;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'role' => EnsureRole::class,
             'no-store' => PreventBackHistory::class,
+            'registration.token' => EnsureRegistrationToken::class,
         ]);
 
         $middleware->web(append: [

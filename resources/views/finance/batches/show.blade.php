@@ -47,10 +47,13 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
             <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-500">Total Pekerja</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ $payrolls->pluck('employee_id')->unique()->count() }}</p></div>
             <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-500">Total Baris</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ $payrolls->count() }}</p></div>
-            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4"><p class="text-sm text-amber-700">Total Tagihan</p><p class="mt-1 text-2xl font-bold text-amber-700">Rp {{ number_format($batch->total_amount,0,',','.') }}</p></div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4"><p class="text-sm text-amber-700">Total Tagihan Client</p><p class="mt-1 text-2xl font-bold text-amber-700">Rp {{ number_format($batch->total_amount,0,',','.') }}</p></div>
+            <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-sm text-slate-500">THP Bruto</p><p class="mt-1 text-2xl font-bold text-slate-900">Rp {{ number_format($payment['gross_total'],0,',','.') }}</p></div>
+            <div class="rounded-xl border border-rose-200 bg-rose-50 p-4"><p class="text-sm text-rose-700">Biaya Administrasi Transfer</p><p class="mt-1 text-2xl font-bold text-rose-700">Rp {{ number_format($payment['fee_total'],0,',','.') }}</p></div>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p class="text-sm text-emerald-700">THP Bersih</p><p class="mt-1 text-2xl font-bold text-emerald-700">Rp {{ number_format($payment['net_total'],0,',','.') }}</p></div>
         </div>
 
         <div class="rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -89,6 +92,49 @@
                 </table>
             </div>
         </div>
+        <div class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100">
+                <h3 class="font-semibold text-slate-900">Laporan Pembayaran Pekerja (THP)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Biaya administrasi transfer (BCA Rp {{ number_format($feeConfig['bca'],0,',','.') }}, non-BCA Rp {{ number_format($feeConfig['non_bca'],0,',','.') }}) dipotong sekali per pekerja untuk transaksi gajian ini.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-600">Kode</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-600">Nama Pekerja</th>
+                            <th class="px-4 py-3 text-left font-semibold text-slate-600">Bank &amp; Rekening</th>
+                            <th class="px-4 py-3 text-right font-semibold text-slate-600">THP Bruto</th>
+                            <th class="px-4 py-3 text-right font-semibold text-slate-600">Biaya Administrasi Transfer</th>
+                            <th class="px-4 py-3 text-right font-semibold text-slate-600">THP Bersih</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($payment['rows'] as $row)
+                            <tr>
+                                <td class="px-4 py-3 font-mono text-slate-700">{{ $row['employee_code'] ?? '-' }}</td>
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ $row['full_name'] ?? '-' }}</td>
+                                <td class="px-4 py-3 text-slate-700">{{ $row['bank_name'] ?? '-' }}<div class="text-[11px] text-slate-400">{{ $row['bank_account_no'] ?? '-' }}</div></td>
+                                <td class="px-4 py-3 text-right text-slate-700">Rp {{ number_format($row['gross'],0,',','.') }}</td>
+                                <td class="px-4 py-3 text-right text-rose-700">Rp {{ number_format($row['fee'],0,',','.') }}</td>
+                                <td class="px-4 py-3 text-right font-semibold text-emerald-700">Rp {{ number_format($row['net'],0,',','.') }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">Belum ada rincian THP.</td></tr>
+                        @endforelse
+                    </tbody>
+                    <tfoot class="bg-slate-50 font-semibold">
+                        <tr>
+                            <td colspan="3" class="px-4 py-3 text-right text-slate-700">TOTAL</td>
+                            <td class="px-4 py-3 text-right text-slate-900">Rp {{ number_format($payment['gross_total'],0,',','.') }}</td>
+                            <td class="px-4 py-3 text-right text-rose-700">Rp {{ number_format($payment['fee_total'],0,',','.') }}</td>
+                            <td class="px-4 py-3 text-right text-emerald-700">Rp {{ number_format($payment['net_total'],0,',','.') }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
         <p class="text-xs text-slate-500">Data batch ini bersifat final (snapshot dari submit HRD). Finance tidak dapat mengubah jam/tarif/pekerja.</p>
     </div>
 </x-admin-layout>

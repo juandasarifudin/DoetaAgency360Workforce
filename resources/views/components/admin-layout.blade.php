@@ -3,6 +3,9 @@
         $user = auth()->user();
         $nav = [
             ['label' => 'Dashboard', 'route' => 'dashboard', 'roles' => ['super_admin','admin','recruitment','pic','finance','worker']],
+            ['label' => 'Verifikasi Registrasi', 'route' => 'registration.verifications.index', 'roles' => ['super_admin','admin']],
+            ['label' => 'Token Registrasi', 'route' => 'registration.token.index', 'roles' => ['super_admin','admin'], 'permission' => 'token'],
+            ['label' => 'Pengaturan', 'route' => 'settings.index', 'roles' => ['super_admin']],
             ['label' => 'Pekerja', 'route' => 'employees.index', 'roles' => ['super_admin','admin','recruitment']],
             ['label' => 'Divisi', 'route' => 'divisions.index', 'roles' => ['super_admin','admin','recruitment']],
             ['label' => 'Manpower Request', 'route' => 'manpower-requests.index', 'roles' => ['super_admin','admin','recruitment']],
@@ -25,7 +28,7 @@
                 </div>
                 <nav class="flex-1 px-3 py-4 space-y-1">
                     @foreach ($nav as $item)
-                        @if (in_array($role, $item['roles'], true) && Route::has($item['route']))
+                        @if (in_array($role, $item['roles'], true) && Route::has($item['route']) && (! isset($item['permission']) || $item['permission'] !== 'token' || $user?->canManageRegistrationToken()))
                             <a href="{{ route($item['route']) }}"
                                class="block rounded-lg px-3 py-2 text-sm font-medium {{ request()->routeIs($item['route'].'*') ? 'bg-amber-500 text-white' : 'text-slate-200 hover:bg-slate-800' }}">
                                 {{ $item['label'] }}
@@ -59,7 +62,7 @@
                     </div>
                     <div class="md:hidden px-4 pb-3 flex gap-2 overflow-x-auto">
                         @foreach ($nav as $item)
-                            @if (in_array($role, $item['roles'], true) && Route::has($item['route']))
+                            @if (in_array($role, $item['roles'], true) && Route::has($item['route']) && (! isset($item['permission']) || $item['permission'] !== 'token' || $user?->canManageRegistrationToken()))
                                 <a href="{{ route($item['route']) }}"
                                    class="whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium {{ request()->routeIs($item['route'].'*') ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700' }}">
                                     {{ $item['label'] }}

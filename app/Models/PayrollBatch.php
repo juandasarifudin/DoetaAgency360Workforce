@@ -13,6 +13,7 @@ class PayrollBatch extends Model
         'submitted_by', 'submitted_at', 'finance_marked_by', 'finance_marked_at',
         'rejected_by', 'rejected_at', 'rejection_reason',
         'total_workers', 'total_amount', 'notes',
+        'transfer_fee_total', 'worker_payment_breakdown', 'worker_payment_calculated_at', 'worker_payment_calculated_by',
     ];
 
     protected function casts(): array
@@ -23,6 +24,9 @@ class PayrollBatch extends Model
             'submitted_at' => 'datetime',
             'finance_marked_at' => 'datetime',
             'rejected_at' => 'datetime',
+            'worker_payment_calculated_at' => 'datetime',
+            'worker_payment_breakdown' => 'array',
+            'transfer_fee_total' => 'integer',
             'total_workers' => 'integer',
             'total_amount' => 'integer',
         ];

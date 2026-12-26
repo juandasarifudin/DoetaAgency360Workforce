@@ -33,8 +33,17 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false,
             'throw' => false,
+            'report' => false,
+        ],
+
+        // Private KTP storage: never served publicly, no URL, deleted after verification decision.
+        'ktp_private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/ktp'),
+            'serve' => false,
+            'throw' => true,
             'report' => false,
         ],
 
