@@ -1,3 +1,58 @@
+# DoetaAgency360Workforce
+
+Internal Laravel 13 workforce application (single agency) — manpower request, booking, roster, PIC QR/GPS attendance, HRD review & Submit to Payroll, Finance batch & Excel export.
+
+## Setup di Server (MySQL/MariaDB)
+
+1. Buat database kosong, misal `workforce360`, lalu atur `.env`:
+
+```env
+APP_NAME=DoetaAgency360Workforce
+APP_ENV=production
+APP_DEBUG=false
+APP_KEY=base64:...   # jalankan: php artisan key:generate
+APP_URL=https://domain-anda
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=workforce360
+DB_USERNAME=root
+DB_PASSWORD=...
+```
+
+2. Import 2 file SQL yang sudah disediakan (urutan penting):
+
+```sh
+mysql -u root -p workforce360 < database/sql/01_schema.sql
+mysql -u root -p workforce360 < database/sql/02_data.sql
+```
+
+- `01_schema.sql` = struktur tabel + index + FK (tanpa data).
+- `02_data.sql` = data master, akun user, tabel `migrations`, dan data dummy attendance/payroll (10–21 Des 2026).
+- Setelah import, `php artisan migrate` akan melaporkan `Nothing to migrate`.
+
+3. Jalankan aplikasi:
+
+```sh
+composer install --no-dev --optimize-autoloader
+php artisan storage:link
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+```
+
+### Akun Demo
+
+| Role | Email | Password |
+|---|---|---|
+| Super Admin / Admin | `admin@workforce360.test` | `password` |
+| HRD / PIC | `pic@workforce360.test` | `password` |
+| Finance | `finance@workforce360.test` | `password` |
+
+Alur resmi: **HRD → Review Absensi → Submit to Payroll** → **Finance → Batch Payroll → Download Excel / Reject / Tandai Paid**.
+Menu HRD default menampilkan tanggal hari ini; untuk dummy 10–20 Des 2026 atur filter tanggal manual.
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

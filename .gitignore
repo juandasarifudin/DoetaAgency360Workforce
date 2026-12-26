@@ -29,3 +29,6 @@ Thumbs.db
 /database/*.sqlite-*
 .env.*
 !.env.example
+# Local data dumps
+export-data.php
+workforce360-data.sql
