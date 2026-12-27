@@ -4,7 +4,7 @@
             <a href="{{ route('finance.batches.index') }}" class="text-sm text-amber-700 hover:text-amber-800">&larr; Kembali</a>
             <div class="flex items-center gap-2">
                 <a href="{{ route('finance.batches.export', $batch) }}" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Download Excel</a>
-                @if ($batch->status === 'submitted')
+                @if ($batch->status === 'submitted' && in_array(auth()->user()?->role?->value, ['super_admin','finance'], true))
                     <form method="POST" action="{{ route('finance.batches.mark-paid', $batch) }}" onsubmit="return confirm('Tandai batch ini sebagai PAID? Semua item di batch akan menjadi paid.');">
                         @csrf
                         <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Tandai Paid</button>
@@ -13,7 +13,7 @@
             </div>
         </div>
 
-        @if ($batch->status === 'submitted')
+        @if ($batch->status === 'submitted' && in_array(auth()->user()?->role?->value, ['super_admin','finance'], true))
             <div class="rounded-xl border border-rose-200 bg-rose-50 p-4">
                 <h3 class="text-sm font-semibold text-rose-900">Reject Batch (kembalikan ke HRD)</h3>
                 <p class="text-xs text-rose-800 mt-1">Jika data tidak sesuai, Finance dapat reject batch ini. Batch akan dikembalikan ke HRD untuk direview/revisi ulang (data tidak hilang, audit tercatat).</p>

@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Services\AuditLogger;
 use App\Services\EmployeeRegistrationService;
 use App\Services\RegistrationTokenService;
+use App\Services\WorkerLoginNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -74,12 +75,12 @@ class RegistrationController extends Controller
     {
         $data = $this->validateRegistration($request, true);
 
-        $service->createSelfRegistered($data, $request->file('ktp'));
+        $employee = $service->createSelfRegistered($data, $request->file('ktp'));
         $request->session()->forget('registration_token_verified_at');
 
         return redirect()->route('login')->with(
             'success',
-            'Registrasi berhasil dikirim. Akun Anda berstatus Pending dan akan diverifikasi oleh Admin sebelum dapat digunakan.'
+            "Registrasi berhasil dikirim dengan ID Pekerja {$employee->employee_code}. Akun Anda berstatus Pending; ID Login akan dikirim ke email setelah diverifikasi Admin."
         );
     }
 
@@ -97,9 +98,11 @@ class RegistrationController extends Controller
         $data = $this->validateRegistration($request, false);
 
         $employee = $service->createManual($data, $request->user()->id);
+        $sent = app(WorkerLoginNotificationService::class)->send($employee, true, $request->user()->id);
 
         return redirect()->route('registration.verifications.index', ['status' => 'approved'])
-            ->with('success', "Pekerja {$employee->full_name} ({$employee->employee_code}) berhasil ditambahkan manual dan langsung Approved.");
+            ->with('success', "Pekerja {$employee->full_name} (ID Login: {$employee->employee_code}) berhasil ditambahkan manual dan langsung Approved. "
+                .($sent ? 'ID Login telah dikirim ke email pekerja.' : 'Pengiriman email ID Login gagal; sampaikan ID Login secara aman.'));
     }
 
     public function verificationIndex(Request $request): View
@@ -139,7 +142,7 @@ class RegistrationController extends Controller
         $path = app(EmployeeRegistrationService::class)->ktpAbsolutePath($employee);
         abort_unless($path && is_file($path), 404);
 
-        AuditLogger::log('registration.ktp_viewed', auth()->id(), 'employee', $employee->id, [
+        AuditLogger::log('registration.ktp_viewed', auth()->user()?->id, 'employee', $employee->id, [
             'employee_code' => $employee->employee_code,
         ]);
 
@@ -172,7 +175,7 @@ class RegistrationController extends Controller
         ]);
 
         try {
-            $service->approve(
+            $approved = $service->approve(
                 $employee,
                 $request->user()->id,
                 [
@@ -186,7 +189,10 @@ class RegistrationController extends Controller
             return back()->withErrors($e->errors());
         }
 
-        return back()->with('success', "Registrasi {$employee->employee_code} disetujui. KTP telah dihapus permanen, akun pekerja diaktifkan.");
+        $sent = app(WorkerLoginNotificationService::class)->send($approved, false, $request->user()->id);
+
+        return back()->with('success', "Registrasi {$approved->employee_code} disetujui. KTP telah dihapus permanen, akun pekerja diaktifkan. "
+            .($sent ? 'ID Login telah dikirim ke email pekerja.' : 'Pengiriman email ID Login gagal; sampaikan ID Login secara aman.'));
     }
 
     public function reject(Request $request, Employee $employee, EmployeeRegistrationService $service): RedirectResponse

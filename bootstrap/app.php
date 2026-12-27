@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureRegistrationToken;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\PreventBackHistory;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
             'no-store' => PreventBackHistory::class,
             'registration.token' => EnsureRegistrationToken::class,
+            'must-change-password' => ForcePasswordChange::class,
         ]);
 
         $middleware->web(append: [

@@ -60,7 +60,9 @@ class EmployeeRegistrationService
     public function createSelfRegistered(array $data, UploadedFile $ktp): Employee
     {
         return DB::transaction(function () use ($data, $ktp) {
+            $code = $this->safeGenerateCode();
             $user = User::create([
+                'login_id' => $code,
                 'name' => $data['full_name'],
                 'email' => $data['email'],
                 'phone' => $data['whatsapp'],
@@ -69,7 +71,7 @@ class EmployeeRegistrationService
                 'is_active' => false,
             ]);
 
-            $employee = Employee::create($this->employeePayload($data, $user->id, 'pending', 'inactive', null));
+            $employee = Employee::create($this->employeePayload($data, $user->id, 'pending', 'inactive', null, $code));
 
             try {
                 $path = $this->storeKtp($employee->id, $ktp);
@@ -97,7 +99,9 @@ class EmployeeRegistrationService
     public function createManual(array $data, int $actorUserId): Employee
     {
         return DB::transaction(function () use ($data, $actorUserId) {
+            $code = $this->safeGenerateCode();
             $user = User::create([
+                'login_id' => $code,
                 'name' => $data['full_name'],
                 'email' => $data['email'],
                 'phone' => $data['whatsapp'],
@@ -106,7 +110,7 @@ class EmployeeRegistrationService
                 'is_active' => true,
             ]);
 
-            $employee = Employee::create($this->employeePayload($data, $user->id, 'approved', 'active', $actorUserId));
+            $employee = Employee::create($this->employeePayload($data, $user->id, 'approved', 'active', $actorUserId, $code));
 
             AuditLogger::log('registration.manual_created', $actorUserId, 'employee', $employee->id, [
                 'employee_code' => $employee->employee_code,
@@ -162,7 +166,10 @@ class EmployeeRegistrationService
                 'updated_by' => $actorUserId,
             ]);
 
-            $locked->user?->update(['is_active' => true]);
+            $locked->user?->update([
+                'is_active' => true,
+                'login_id' => $locked->employee_code,
+            ]);
 
             AuditLogger::log('registration.approved', $actorUserId, 'employee', $locked->id, [
                 'employee_code' => $locked->employee_code,
@@ -266,13 +273,22 @@ class EmployeeRegistrationService
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function employeePayload(array $data, int $userId, string $registrationStatus, string $status, ?int $actorUserId): array
+    private function safeGenerateCode(): string
     {
         try {
-            $code = $this->generateEmployeeCode();
+            return $this->generateEmployeeCode();
         } catch (QueryException $e) {
             throw ValidationException::withMessages(['employee_code' => 'Gagal membuat Kode Pekerja unik. Silakan coba lagi.']);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function employeePayload(array $data, int $userId, string $registrationStatus, string $status, ?int $actorUserId, ?string $code = null): array
+    {
+        $code = $code ?? $this->safeGenerateCode();
 
         return [
             'user_id' => $userId,

@@ -2,7 +2,7 @@
     <div class="max-w-4xl space-y-4">
         <div class="rounded-xl border border-slate-200 bg-white p-5">
             <h1 class="text-lg font-semibold text-slate-900">Pengaturan Sistem (Super Admin)</h1>
-            <p class="text-sm text-slate-600 mt-1">Parameter biaya administrasi transfer dan izin pengelolaan token registrasi. Perubahan berlaku untuk transaksi gajian berikutnya.</p>
+            <p class="text-sm text-slate-600 mt-1">Parameter jam mulai shift malam, tarif payroll, biaya administrasi transfer, dan izin pengelolaan token registrasi. Perubahan berlaku untuk perhitungan berikutnya; data payroll lama tetap memakai snapshot tarif saat submit.</p>
         </div>
 
         <div class="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
@@ -22,6 +22,84 @@
                 </div>
                 <div class="sm:col-span-2">
                     <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Simpan Parameter Biaya</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div>
+                <h2 class="font-semibold text-slate-900">Jam Shift Malam &amp; Tarif Perhitungan Payroll</h2>
+                <p class="text-xs text-slate-600 mt-1">Default sesuai spesifikasi awal: malam mulai check-in pukul 21:00, siang Rp175.000, malam Rp210.000, OT siang Rp19.400/jam, OT malam Rp23.300/jam, admin Rp6.000, pekerja base Rp150.000 &amp; OT Rp15.000/jam. Nilai dibekukan (snapshot) di setiap payroll saat di-submit HRD.</p>
+            </div>
+            <form method="POST" action="{{ route('settings.payroll-rules.update') }}" class="space-y-4">
+                @csrf
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Jam Mulai Shift Malam (WIB)</label>
+                        <select name="night_start_hour" required class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                            @for ($h = 0; $h <= 23; $h++)
+                                <option value="{{ $h }}" @selected((int) old('night_start_hour', $payrollRules['night_start_hour']) === $h)>{{ sprintf('%02d:00', $h) }}</option>
+                            @endfor
+                        </select>
+                        <p class="mt-1 text-[11px] text-slate-500">Check-in pada atau setelah jam ini dihitung malam.</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Prorata Jika Durasi &lt; (jam)</label>
+                        <input type="number" name="prorated_under_hours" min="1" max="12" required value="{{ old('prorated_under_hours', $payrollRules['prorated_under_hours']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">OT Client Setelah (jam)</label>
+                        <input type="number" name="overtime_after_hours" min="1" max="16" required value="{{ old('overtime_after_hours', $payrollRules['overtime_after_hours']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-4">
+                    <p class="text-xs font-semibold text-slate-700 mb-3">Tarif Client (tagihan ke Borobudur)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Base Siang (Rp)</label>
+                            <input type="number" name="client_day_base" min="0" max="10000000" required value="{{ old('client_day_base', $payrollRules['client_day_base']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Base Malam (Rp)</label>
+                            <input type="number" name="client_night_base" min="0" max="10000000" required value="{{ old('client_night_base', $payrollRules['client_night_base']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">OT Siang / jam (Rp)</label>
+                            <input type="number" name="client_day_ot" min="0" max="1000000" required value="{{ old('client_day_ot', $payrollRules['client_day_ot']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">OT Malam / jam (Rp)</label>
+                            <input type="number" name="client_night_ot" min="0" max="1000000" required value="{{ old('client_night_ot', $payrollRules['client_night_ot']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Admin Fee / hadir (Rp)</label>
+                            <input type="number" name="client_admin_fee" min="0" max="1000000" required value="{{ old('client_admin_fee', $payrollRules['client_admin_fee']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-4">
+                    <p class="text-xs font-semibold text-slate-700 mb-3">Tarif Pekerja (THP internal)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Base Pekerja (Rp)</label>
+                            <input type="number" name="worker_base" min="0" max="10000000" required value="{{ old('worker_base', $payrollRules['worker_base']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">OT Pekerja / jam (Rp)</label>
+                            <input type="number" name="worker_ot" min="0" max="1000000" required value="{{ old('worker_ot', $payrollRules['worker_ot']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">OT Pekerja Mulai Jam Ke-</label>
+                            <input type="number" name="worker_ot_from_hour" min="2" max="24" required value="{{ old('worker_ot_from_hour', $payrollRules['worker_ot_from_hour']) }}" class="w-full rounded-lg border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500">
+                            <p class="mt-1 text-[11px] text-slate-500">Default 11 (jam ke-10 unpaid loyalty).</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Simpan Aturan Shift &amp; Tarif</button>
                 </div>
             </form>
         </div>

@@ -189,6 +189,22 @@ class TransferFeeTest extends TestCase
         $this->assertSame(4000, $secondBatch->transfer_fee_total);
     }
 
+    public function test_app_setting_cache_stores_scalar_value_not_eloquent_object(): void
+    {
+        config(['cache.serializable_classes' => false]);
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $super = $this->makeUser(UserRole::SUPER_ADMIN, 'super.cache@example.test');
+        \App\Models\AppSetting::setValue('transfer_fee', ['bca' => 0, 'non_bca' => 2500], $super->id);
+
+        // First request caches and second reads from cache; no __PHP_Incomplete_Class allowed
+        $this->actingAs($super)->get(route('settings.index'))->assertOk();
+        $this->actingAs($super)->get(route('settings.index'))->assertOk()->assertSee('Biaya Administrasi Transfer');
+
+        $this->assertSame(['bca' => 0, 'non_bca' => 2500], \App\Models\AppSetting::value('transfer_fee'));
+        $this->assertIsString(\Illuminate\Support\Facades\Cache::get('app_setting:transfer_fee'));
+    }
+
     public function test_worker_cannot_access_other_worker_or_admin_routes(): void
     {
         [, $bca, $nonBca] = $this->seedAttendances('2026-12-10');

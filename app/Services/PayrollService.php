@@ -12,20 +12,21 @@ use Illuminate\Validation\ValidationException;
 
 class PayrollService
 {
-    // Client billing rules (Borobudur / agency invoice) - snapshot at generation
-    public const CLIENT_DAY_BASE = 175000;     // < 21:00, 9 hours (incl 1h break)
-    public const CLIENT_NIGHT_BASE = 210000;   // >= 21:00, 9 hours (incl 1h break)
-    public const CLIENT_DAY_OT = 19400;        // per hour (siang), full hour after 9h
-    public const CLIENT_NIGHT_OT = 23300;      // per hour (malam), full hour after 9h
-    public const CLIENT_ADMIN_FEE = 6000;
+    // Default client billing rules (overridable via Super Admin -> Pengaturan, frozen in payroll rate_snapshot)
+    public const CLIENT_DAY_BASE = PayrollConfigService::DEFAULT_CONFIG['client_day_base'];
+    public const CLIENT_NIGHT_BASE = PayrollConfigService::DEFAULT_CONFIG['client_night_base'];
+    public const CLIENT_DAY_OT = PayrollConfigService::DEFAULT_CONFIG['client_day_ot'];
+    public const CLIENT_NIGHT_OT = PayrollConfigService::DEFAULT_CONFIG['client_night_ot'];
+    public const CLIENT_ADMIN_FEE = PayrollConfigService::DEFAULT_CONFIG['client_admin_fee'];
 
-    // Internal worker pay rules (snapshot completeness; not shown on finance recap)
-    public const WORKER_BASE = 150000;         // 9 hours incl 1h break
-    public const WORKER_OT = 15000;            // per hour, no day/night diff
-    public const WORKER_LOYALTY_UNPAID_HOUR = 10; // 10th hour unpaid
+    // Default internal worker pay rules
+    public const WORKER_BASE = PayrollConfigService::DEFAULT_CONFIG['worker_base'];
+    public const WORKER_OT = PayrollConfigService::DEFAULT_CONFIG['worker_ot'];
+    public const WORKER_LOYALTY_UNPAID_HOUR = PayrollConfigService::DEFAULT_CONFIG['worker_ot_from_hour'] - 1;
 
     public function calculate(Carbon $checkInAt, Carbon $checkOutAt): array
     {
+        $rules = app(PayrollConfigService::class)->config();
         $start = $checkInAt->copy();
         $end = $checkOutAt->copy();
         if ($end->lessThanOrEqualTo($start)) {
@@ -35,59 +36,60 @@ class PayrollService
         $actualMinutes = max(0, $start->diffInMinutes($end));
         $actualHours = intdiv($actualMinutes, 60); // floor to full hours
 
-        $isNight = ((int) $start->format('H')) >= 21;
+        $isNight = ((int) $start->format('H')) >= $rules['night_start_hour'];
 
-        $clientBase9h = $isNight ? self::CLIENT_NIGHT_BASE : self::CLIENT_DAY_BASE;
-        $clientOtRate = $isNight ? self::CLIENT_NIGHT_OT : self::CLIENT_DAY_OT;
-        $clientAdminFee = self::CLIENT_ADMIN_FEE;
+        $baseHours = $rules['overtime_after_hours'];
+        $clientBase9h = $isNight ? $rules['client_night_base'] : $rules['client_day_base'];
+        $clientOtRate = $isNight ? $rules['client_night_ot'] : $rules['client_day_ot'];
+        $clientAdminFee = $rules['client_admin_fee'];
+        $proratedUnder = $rules['prorated_under_hours'];
 
-        // Spec: duration under 8 hours is prorated. OT is full hour after 9 hours.
-        if ($actualHours < 8) {
-            $clientBase = (int) round(($clientBase9h * $actualHours) / 9);
+        if ($actualHours < $proratedUnder) {
+            $clientBase = (int) round(($clientBase9h * $actualHours) / $baseHours);
             $clientOtHours = 0;
             $clientOtAmount = 0;
         } else {
             $clientBase = $clientBase9h;
-            $clientOtHours = max(0, $actualHours - 9);
+            $clientOtHours = max(0, $actualHours - $baseHours);
             $clientOtAmount = $clientOtHours * $clientOtRate;
         }
         $clientTotal = $clientBase + $clientOtAmount + $clientAdminFee;
 
         // Internal worker snapshot (kept; not exposed in finance recap)
-        if ($actualHours < 8) {
-            $workerBase = (int) round((self::WORKER_BASE * $actualHours) / 9);
+        if ($actualHours < $proratedUnder) {
+            $workerBase = (int) round(($rules['worker_base'] * $actualHours) / $baseHours);
             $workerOtHours = 0;
             $workerOtAmount = 0;
             $loyaltyUnpaidHours = 0;
         } else {
-            $workerBase = self::WORKER_BASE;
-            $workerOtHours = max(0, $actualHours - 10); // 10th hour unpaid loyalty
-            $workerOtAmount = $workerOtHours * self::WORKER_OT;
-            $loyaltyUnpaidHours = ($actualHours >= 10) ? 1 : 0;
+            $workerBase = $rules['worker_base'];
+            $workerOtHours = max(0, $actualHours - ($rules['worker_ot_from_hour'] - 1));
+            $workerOtAmount = $workerOtHours * $rules['worker_ot'];
+            $loyaltyUnpaidHours = ($actualHours >= ($rules['worker_ot_from_hour'] - 1)) ? 1 : 0;
         }
         $workerTotal = $workerBase + $workerOtAmount;
         $grossMargin = $clientTotal - $workerTotal;
 
         $snapshot = [
-            'rules' => [
-                'client_day_base_9h' => self::CLIENT_DAY_BASE,
-                'client_night_base_9h' => self::CLIENT_NIGHT_BASE,
-                'client_day_ot_per_hour' => self::CLIENT_DAY_OT,
-                'client_night_ot_per_hour' => self::CLIENT_NIGHT_OT,
-                'client_admin_fee' => self::CLIENT_ADMIN_FEE,
-                'client_total_formula' => 'base(+prorata if <8h) + (ot_hours * ot_rate) + admin_fee',
-                'night_shift_if_checkin_at_or_after' => '21:00',
-                'prorated_if_duration_under_hours' => 8,
+            'rules' => array_merge($rules, [
+                'client_day_base_9h' => $rules['client_day_base'],
+                'client_night_base_9h' => $rules['client_night_base'],
+                'client_day_ot_per_hour' => $rules['client_day_ot'],
+                'client_night_ot_per_hour' => $rules['client_night_ot'],
+                'client_admin_fee' => $rules['client_admin_fee'],
+                'client_total_formula' => 'base(+prorata if <'.$proratedUnder.'h) + (ot_hours * ot_rate) + admin_fee',
+                'night_shift_if_checkin_at_or_after' => sprintf('%02d:00', $rules['night_start_hour']),
+                'prorated_if_duration_under_hours' => $proratedUnder,
                 'actual_end_source' => 'attendance.check_out_at (or HRD revised time)',
-                'worker_base_9h_incl_1h_break' => self::WORKER_BASE,
-                'worker_ot_per_hour_from_11th' => self::WORKER_OT,
-                'worker_10th_hour_loyalty_unpaid' => true,
-            ],
+                'worker_base_9h_incl_1h_break' => $rules['worker_base'],
+                'worker_ot_per_hour_from_'.$rules['worker_ot_from_hour'].'th' => $rules['worker_ot'],
+                'worker_loyalty_unpaid_hour' => $rules['worker_ot_from_hour'] - 1,
+            ]),
             'computed' => [
                 'actual_minutes' => $actualMinutes,
                 'actual_hours_floored' => $actualHours,
                 'is_night_shift' => $isNight,
-                'prorated' => $actualHours < 8,
+                'prorated' => $actualHours < $proratedUnder,
             ],
         ];
 
@@ -102,7 +104,7 @@ class PayrollService
             'client_total_amount' => $clientTotal,
             'worker_base_amount' => $workerBase,
             'worker_ot_hours' => $workerOtHours,
-            'worker_ot_rate' => self::WORKER_OT,
+            'worker_ot_rate' => $rules['worker_ot'],
             'worker_ot_amount' => $workerOtAmount,
             'worker_total_amount' => $workerTotal,
             'loyalty_unpaid_hours' => $loyaltyUnpaidHours,

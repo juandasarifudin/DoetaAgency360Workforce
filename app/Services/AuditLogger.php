@@ -15,7 +15,7 @@ class AuditLogger
         ?string $ipAddress = null,
     ): AuditLog {
         return AuditLog::create([
-            'user_id' => $userId ?? auth()->id(),
+            'user_id' => $userId ?? auth()->user()?->id,
             'action' => $action,
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,

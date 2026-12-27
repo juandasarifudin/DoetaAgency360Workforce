@@ -1,3 +1,6 @@
+@php
+    $canOperatePic = in_array(auth()->user()?->role?->value, ['super_admin', 'pic', 'recruitment'], true);
+@endphp
 <x-admin-layout title="Mode Absensi PIC">
     <div class="space-y-4">
         <div class="rounded-xl border border-slate-200 bg-white p-5">
@@ -41,12 +44,16 @@
                             <p class="text-sm font-semibold text-slate-900">QR Check-in Aktif</p>
                             <p id="qrMeta" class="text-xs text-slate-500 mt-0.5">QR akan muncul setelah generate.</p>
                         </div>
-                        <button id="btnGenerateQr" type="button" class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700" {{ !$locationId ? 'disabled' : '' }}>
-                            Generate / Refresh QR
-                        </button>
+                        @if ($canOperatePic)
+                            <button id="btnGenerateQr" type="button" class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700" {{ !$locationId ? 'disabled' : '' }}>
+                                Generate / Refresh QR
+                            </button>
+                        @endif
                     </div>
 
-                    @if (!$locationId)
+                    @if (!$canOperatePic)
+                        <div class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">Mode baca saja (kroscek HRD / Agency). Generate QR dan checkout hanya dilakukan PIC.</div>
+                    @elseif (!$locationId)
                         <div class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">Pilih lokasi dulu, lalu klik Generate.</div>
                     @endif
 
@@ -100,7 +107,7 @@
                                         @endif
                                     </td>
                                     <td class="px-3 py-2 text-right">
-                                        @if ($att?->check_in_at && ! $att?->check_out_at)
+                                        @if ($canOperatePic && $att?->check_in_at && ! $att?->check_out_at)
                                             <form method="POST" action="{{ route('pic.attendance.checkout', $a) }}" class="gps-checkout-form inline">
                                                 @csrf
                                                 <input type="hidden" name="lat" value="">
@@ -124,6 +131,7 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    @if ($canOperatePic)
     <script>
         (function () {
             const btn = document.getElementById('btnGenerateQr');
@@ -209,4 +217,5 @@
             });
         })();
     </script>
+    @endif
 </x-admin-layout>

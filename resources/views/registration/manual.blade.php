@@ -4,7 +4,7 @@
             <div class="flex items-center justify-between gap-3">
                 <div>
                     <h1 class="text-lg font-semibold text-slate-900">Tambah Pekerja Manual</h1>
-                    <p class="text-sm text-slate-600 mt-1">Pendaftaran oleh Admin. Kode Pekerja dibuat otomatis dan status langsung <strong>Approved</strong>.</p>
+                    <p class="text-sm text-slate-600 mt-1">Pendaftaran oleh Admin. ID Login / Kode Pekerja dibuat otomatis, status langsung <strong>Approved</strong>, dan ID Login dikirim ke email pekerja untuk dipakai login (bukan email).</p>
                 </div>
                 <a href="{{ route('registration.verifications.index') }}" class="text-sm text-amber-700 hover:text-amber-800">&larr; Verifikasi Registrasi</a>
             </div>

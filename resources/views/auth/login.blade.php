@@ -4,7 +4,7 @@
             <div class="bg-white shadow-sm border border-slate-200 rounded-2xl p-6 sm:p-8">
                 <div class="mb-6">
                     <p class="text-sm font-semibold text-amber-600">Juanda Doeta Agency</p>
-                    <h1 class="text-2xl font-bold text-slate-900 mt-1">Workforce 360</h1>
+                    <h1 class="text-2xl font-bold text-slate-900 mt-1">Doeta 360 Workforce</h1>
                     <p class="text-sm text-slate-500 mt-2">Masuk untuk mengelola operasional pekerja part-time.</p>
                 </div>
 
@@ -21,10 +21,11 @@
                 <form method="POST" action="{{ route('login.attempt') }}" class="space-y-4">
                     @csrf
                     <div>
-                        <label for="email" class="block text-sm font-medium text-slate-700 mb-1">Email</label>
-                        <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
-                            class="w-full rounded-lg border-slate-300 shadow-sm focus:border-amber-500 focus:ring-amber-500"
-                            placeholder="nama@contoh.com">
+                        <label for="login_id" class="block text-sm font-medium text-slate-700 mb-1">ID Login</label>
+                        <input id="login_id" name="login_id" type="text" value="{{ old('login_id') }}" required autofocus autocomplete="username"
+                            class="w-full rounded-lg border-slate-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 uppercase"
+                            placeholder="Contoh: SA-0001 / ADM-0001 / JDA-0001">
+                        <p class="mt-1 text-[11px] text-slate-500">Gunakan ID Login yang dikirim ke email Anda (bukan email).</p>
                     </div>
                     <div>
                         <label for="password" class="block text-sm font-medium text-slate-700 mb-1">Password</label>

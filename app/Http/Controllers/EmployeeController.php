@@ -64,6 +64,15 @@ class EmployeeController extends Controller
         }
         $data['updated_by'] = $request->user()->id;
 
+        if ($data['employee_code'] !== $employee->employee_code && $employee->user) {
+            $taken = \App\Models\User::query()
+                ->where('login_id', $data['employee_code'])
+                ->where('id', '!=', $employee->user->id)
+                ->exists();
+            abort_if($taken, 422, 'ID Login ini sudah dipakai akun lain.');
+            $employee->user->update(['login_id' => $data['employee_code']]);
+        }
+
         $employee->update($data);
 
         return redirect()->route('employees.index')->with('success', 'Data pekerja diperbarui.');

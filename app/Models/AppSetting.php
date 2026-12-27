@@ -21,14 +21,17 @@ class AppSetting extends Model
 
     public static function value(string $key, mixed $default = null): mixed
     {
-        $row = Cache::rememberForever('app_setting:'.$key, fn () => static::find($key));
+        // Cache only the raw scalar value: Laravel 13 disables object serialization in cache
+        // (config/cache.php: serializable_classes => false), so caching an Eloquent model
+        // produces an __PHP_Incomplete_Class on subsequent requests.
+        $raw = Cache::rememberForever('app_setting:'.$key, fn () => static::find($key)?->value);
 
-        if (! $row || $row->value === null) {
+        if ($raw === null) {
             return $default;
         }
 
-        $decoded = json_decode($row->value, true);
-        return json_last_error() === JSON_ERROR_NONE ? $decoded : $row->value;
+        $decoded = json_decode($raw, true);
+        return json_last_error() === JSON_ERROR_NONE ? $decoded : $raw;
     }
 
     public static function setValue(string $key, mixed $value, ?int $actorUserId = null): self

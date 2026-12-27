@@ -4,7 +4,7 @@
             <div class="rounded-xl border border-slate-200 bg-white p-5">
                 <p class="text-sm font-semibold text-amber-600">Juanda Doeta Agency</p>
                 <h1 class="text-xl font-bold text-slate-900 mt-1">Formulir Registrasi Pekerja</h1>
-                <p class="text-sm text-slate-600 mt-1">Lengkapi seluruh data wajib. Status registrasi akan <strong>Pending</strong> hingga diverifikasi Admin.</p>
+                <p class="text-sm text-slate-600 mt-1">Lengkapi seluruh data wajib. Status registrasi akan <strong>Pending</strong> hingga diverifikasi Admin. Setelah disetujui, <strong>ID Login (JDA-XXXX)</strong> akan dikirim ke email Anda dan digunakan untuk masuk (bukan email).</p>
             </div>
 
             @if ($errors->any())

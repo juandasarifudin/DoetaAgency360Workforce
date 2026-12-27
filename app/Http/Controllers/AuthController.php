@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\LoginIdService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,15 +21,19 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
+        $data = $request->validate([
+            'login_id' => ['required', 'string', 'max:30'],
             'password' => ['required', 'string'],
+        ], [
+            'login_id.required' => 'ID Login wajib diisi.',
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        $loginId = LoginIdService::normalize($data['login_id']);
+
+        if (! Auth::attempt(['login_id' => $loginId, 'password' => $data['password']], $request->boolean('remember'))) {
             return back()->withErrors([
-                'email' => 'Email atau password tidak sesuai.',
-            ])->onlyInput('email');
+                'login_id' => 'ID Login atau password tidak sesuai.',
+            ])->onlyInput('login_id');
         }
 
         $request->session()->regenerate();
@@ -39,7 +44,11 @@ class AuthController extends Controller
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return back()->withErrors(['email' => 'Akun Anda nonaktif. Hubungi admin.'])->onlyInput('email');
+            return back()->withErrors(['login_id' => 'Akun Anda nonaktif. Hubungi Admin.'])->onlyInput('login_id');
+        }
+
+        if ($user && $user->must_change_password) {
+            return redirect()->route('password.change');
         }
 
         $user?->forceFill(['last_login_at' => now()])->save();

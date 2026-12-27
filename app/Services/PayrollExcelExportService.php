@@ -45,7 +45,7 @@ class PayrollExcelExportService
             . ' xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"'
             . ' xmlns:html="http://www.w3.org/TR/REC-html40">'
             . '<DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">'
-            . '<Author>Workforce 360</Author><Created>'.$created.'</Created></DocumentProperties>'
+            . '<Author>Doeta 360 Workforce</Author><Created>'.$created.'</Created></DocumentProperties>'
             . '<Styles>'
             . '<Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Bottom"/><Font ss:FontName="Calibri" ss:Size="11"/></Style>'
             . '<Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#D9D9D9" ss:Pattern="Solid"/><Borders>'
@@ -204,14 +204,16 @@ class PayrollExcelExportService
                 $dAdmin = (int) $dayRows->sum('client_admin_fee');
                 $dBase = (int) $dayRows->sum('client_base_amount');
                 $dOtAmt = (int) $dayRows->sum('client_ot_amount');
-                $parts[] = "Siang: {$dayRows->count()} org, base Rp ".number_format($dBase,0,',','.').", OT {$dOt} jam x Rp 19.400 = Rp ".number_format($dOtAmt,0,',','.').", admin Rp ".number_format($dAdmin,0,',','.');
+                $dayRate = (int) ($dayRows->first()->client_ot_rate ?? app(PayrollConfigService::class)->config()['client_day_ot']);
+                $parts[] = "Siang: {$dayRows->count()} org, base Rp ".number_format($dBase,0,',','.').", OT {$dOt} jam x Rp ".number_format($dayRate,0,',','.')." = Rp ".number_format($dOtAmt,0,',','.').", admin Rp ".number_format($dAdmin,0,',','.');
             }
             if ($nightRows->count() > 0) {
                 $nOt = (int) $nightRows->sum('client_ot_hours');
                 $nAdmin = (int) $nightRows->sum('client_admin_fee');
                 $nBase = (int) $nightRows->sum('client_base_amount');
                 $nOtAmt = (int) $nightRows->sum('client_ot_amount');
-                $parts[] = "Malam: {$nightRows->count()} org, base Rp ".number_format($nBase,0,',','.').", OT {$nOt} jam x Rp 23.300 = Rp ".number_format($nOtAmt,0,',','.').", admin Rp ".number_format($nAdmin,0,',','.');
+                $nightRate = (int) ($nightRows->first()->client_ot_rate ?? app(PayrollConfigService::class)->config()['client_night_ot']);
+                $parts[] = "Malam: {$nightRows->count()} org, base Rp ".number_format($nBase,0,',','.').", OT {$nOt} jam x Rp ".number_format($nightRate,0,',','.')." = Rp ".number_format($nOtAmt,0,',','.').", admin Rp ".number_format($nAdmin,0,',','.');
             }
             $formula = implode(' | ', $parts);
             if ($formula === '') $formula = '-';
@@ -223,11 +225,41 @@ class PayrollExcelExportService
             . $this->cell('TOTAL', 'TotalLabel')
             . $this->cell('', 'TotalLabel')
             . $this->numCell($grand, 'Total')
-            . $this->cell('Tarif siang: Rp175.000/9 jam, OT Rp19.400/jam penuh (>9 jam), admin Rp6.000/kehadiran. Malam (check-in >=21:00): Rp210.000/9 jam, OT Rp23.300/jam penuh, admin Rp6.000. Durasi <8 jam prorata. Sumber: attendance final HRD (Submit to Payroll).', 'TotalLabel')
+            . $this->cell($this->rulesNote(), 'TotalLabel')
             . '</Row>';
 
         $xml .= '</Table></Worksheet>';
         return $xml;
+    }
+
+    /**
+     * Resolve effective rules from the payroll's own rate_snapshot (so historical exports
+     * keep their original rates), falling back to current Super Admin settings.
+     *
+     * @return array<string, int>
+     */
+    private function rulesFor(Payroll $p): array
+    {
+        $config = app(PayrollConfigService::class)->config();
+        $decoded = json_decode((string) $p->rate_snapshot, true);
+        $rules = is_array($decoded['rules'] ?? null) ? $decoded['rules'] : [];
+
+        foreach ($config as $key => $default) {
+            $config[$key] = (int) ($rules[$key] ?? $default);
+        }
+
+        return $config;
+    }
+
+    private function rulesNote(): string
+    {
+        $r = app(PayrollConfigService::class)->config();
+        $fmt = static fn (int $v): string => number_format($v, 0, ',', '.');
+        $night = sprintf('%02d:00', $r['night_start_hour']);
+
+        return "Tarif siang: Rp{$fmt($r['client_day_base'])}/{$r['overtime_after_hours']} jam, OT Rp{$fmt($r['client_day_ot'])}/jam penuh ({$r['overtime_after_hours']} jam), admin Rp{$fmt($r['client_admin_fee'])}/kehadiran. "
+            ."Malam (check-in >={$night}): Rp{$fmt($r['client_night_base'])}/{$r['overtime_after_hours']} jam, OT Rp{$fmt($r['client_night_ot'])}/jam penuh, admin Rp{$fmt($r['client_admin_fee'])}. "
+            ."Durasi <{$r['prorated_under_hours']} jam prorata. Sumber: attendance final HRD (Submit to Payroll).";
     }
 
     private function mapPayrollRow(Payroll $p): array
@@ -235,8 +267,9 @@ class PayrollExcelExportService
         $minutes = (int) $p->actual_work_minutes;
         $hours = intdiv($minutes, 60);
         $isNight = (bool) $p->is_night_shift;
+        $r = $this->rulesFor($p);
 
-        $workingHours = $hours < 8 ? $hours : min($hours, 9);
+        $workingHours = $hours < $r['prorated_under_hours'] ? $hours : min($hours, $r['overtime_after_hours']);
         $otHours = (int) $p->client_ot_hours;
 
         $row = [
@@ -246,14 +279,14 @@ class PayrollExcelExportService
             'total_hour_day' => $isNight ? 0 : $hours,
             'working_daily' => $isNight ? 0 : $workingHours,
             'overtime_day' => $isNight ? 0 : $otHours,
-            'wage_per_day' => $isNight ? 0 : PayrollService::CLIENT_DAY_BASE,
-            'wage_per_hour' => $isNight ? 0 : PayrollService::CLIENT_DAY_OT,
+            'wage_per_day' => $isNight ? 0 : $r['client_day_base'],
+            'wage_per_hour' => $isNight ? 0 : $r['client_day_ot'],
             'subtotal_day' => $isNight ? 0 : ((int)$p->client_base_amount + (int)$p->client_ot_amount),
             'total_hour_night' => $isNight ? $hours : 0,
             'working_night' => $isNight ? $workingHours : 0,
             'overtime_night' => $isNight ? $otHours : 0,
-            'wage_per_day_night' => $isNight ? PayrollService::CLIENT_NIGHT_BASE : 0,
-            'wage_per_hour_night' => $isNight ? PayrollService::CLIENT_NIGHT_OT : 0,
+            'wage_per_day_night' => $isNight ? $r['client_night_base'] : 0,
+            'wage_per_hour_night' => $isNight ? $r['client_night_ot'] : 0,
             'subtotal_night' => $isNight ? ((int)$p->client_base_amount + (int)$p->client_ot_amount) : 0,
             'administrasi' => (int) $p->client_admin_fee,
             'take_home_pay' => (int) $p->client_total_amount,
